@@ -136,11 +136,8 @@ extension SidebarMetalList {
     /// Whether `key`'s own view has a control lit now: asked of the view each time, so a view reused for another row
     /// leaves nothing behind.
     func isLit(_ key: SidebarRowKey, in list: SidebarListView) -> Bool {
-        let lit = switch list.rowViews[key] {
-        case let row as WorkspaceRowView: row.controlsLit
-        case let header as GroupHeaderRowView: header.controlsLit
-        default: false
-        }
+        let view = list.rowViews[key]
+        let lit = (view as? WorkspaceRowView)?.controlsLit ?? (view as? GroupHeaderRowView)?.controlsLit ?? false
         return lit || drawsHoverWithItsView(key, in: list)
     }
 
@@ -151,6 +148,17 @@ extension SidebarMetalList {
     /// Metal 16.7 ms; CPU p95 old 6.3 to 7.4, Metal 9.1 to 9.5). Not mid-drag, where no row shows a hover.
     func drawsHoverWithItsView(_ key: SidebarRowKey, in list: SidebarListView) -> Bool {
         list.hoveredKey == key && list.drag == nil && list.rowViews[key] != nil
+    }
+
+    /// Until when a live row's own view, shown, keeps moving (a spinner, a marquee, a fade); nil when it is still. While
+    /// it moves the row's template rests hidden (its spinner stops), and the title the view shows is the row's.
+    /// Laid out again for each change, a spinning row's template kept turning unseen beside its view (verifier-1).
+    func ownViewKeepsLive(_ key: SidebarRowKey, in list: SidebarListView) -> CFTimeInterval? {
+        guard liveRows.contains(key), let own = list.rowViews[key], let layer = own.layer, !layer.isHidden, !own.isHidden,
+              let until = Self.liveUntil(layer, now: CACurrentMediaTime(), skipsRowMotion: true) else { return nil }
+        if let template = templates.existing(key), !template.isHidden { template.isHidden = true }
+        if let titled = own as? WorkspaceRowView { titlesShown[key] = titled.title.stringValue }
+        return until
     }
 
     /// Whether nothing moves on `key`'s own view now but the list's row motion (a hover fill fading out keeps it live).

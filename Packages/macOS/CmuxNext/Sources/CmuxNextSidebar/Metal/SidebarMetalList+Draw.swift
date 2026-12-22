@@ -107,6 +107,15 @@ extension SidebarMetalList {
             return true
         }
         litRows.remove(row.key)
+        // A live row whose own view shows and still moves: that view draws it and says when it stops; no template is
+        // laid out, and the row's template rests hidden, so a spinner on it does not keep turning unseen.
+        if let until = ownViewKeepsLive(row.key, in: list) {
+            noteLive(row.key, until: until)
+            drawnInputs[row.key] = inputs(of: row.key, in: list)
+            if drawnListInputs == nil { drawnListInputs = listInputs(list) }
+            counters.spinnerRows += 1
+            return true
+        }
         let view = template(for: row.key, in: list)
         let frame = list.frame(for: row)
         if view.frame.size != frame.size { view.frame = CGRect(origin: .zero, size: frame.size) }
@@ -137,6 +146,8 @@ extension SidebarMetalList {
         noteLive(row.key, until: until)
         if until != nil {
             counters.spinnerRows += 1
+            // The row's own view draws it from now: the template rests hidden, so its spinner stops (`shownAgain`).
+            view.isHidden = true
             return true
         }
         var compiler = SidebarMetalLayerCompiler(origin: CGPoint(x: frame.minX, y: frame.minY - row.y),
@@ -212,7 +223,7 @@ extension SidebarMetalList {
         }, retake: { view in
             view.prepareForReuse(key: key)
             list.wire(view, key: key)
-        })
+        }).shownAgain()
     }
 
     /// A layer outside any window whose change opens the run loop turn's implicit transaction.
@@ -251,5 +262,14 @@ extension SidebarMetalList {
             if subview.layer == nil { subview.wantsLayer = true }
             giveLayers(under: subview)
         }
+    }
+}
+
+private extension SidebarRowView {
+    /// A template that rested hidden while its row's own view drew the row (`ownViewKeepsLive`) shows again to draw:
+    /// shown through its own flag, it repaints a theme change it missed (`ThemeRepaint`) and its spinner turns again.
+    func shownAgain() -> SidebarRowView {
+        if isHidden { isHidden = false }
+        return self
     }
 }
