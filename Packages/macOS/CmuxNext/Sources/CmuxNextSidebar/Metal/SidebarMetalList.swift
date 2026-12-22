@@ -117,6 +117,7 @@ final class SidebarMetalList {
         canvas.addSubview(view)
         shelf.alphaValue = 0
         shelf.frame = .zero
+        shelf.onThemeChange = { [weak self] in self?.themeChanged() }
     }
 
     // MARK: Switch
@@ -387,6 +388,11 @@ final class SidebarMetalList {
             startTitle(of: view, key)
             list.configure(view, row: row, animated: false)
             list.hoverFollowsScroll = followed
+            // A theme change blends its colors on the row's template, which drew the row in the old ones: the view
+            // takes the same blends, as the row's view in today's list blends (`ThemeRepaint`).
+            if let template = templates.existing(key), type(of: template) == type(of: view) {
+                Self.carryColorBlends(from: template, to: view)
+            }
             if view.superview !== list { list.addSubview(view, positioned: .above, relativeTo: list.decorations) }
             RowMotion.place(view, at: target, opening: nil, hidden: list.suppressed.contains(key), in: list)
             list.rowViews[key] = view
