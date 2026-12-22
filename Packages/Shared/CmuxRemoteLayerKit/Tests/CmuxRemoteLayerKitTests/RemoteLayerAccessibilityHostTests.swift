@@ -22,6 +22,10 @@ struct RemoteLayerAccessibilityHostTests {
         let helper: RemoteLayerHelper
         var host: RemoteLayerMainChannel?
         var messages: [Message] = []
+        var closed: [String] = []
+        var log: [String] = []
+        let began = ContinuousClock.now
+        func note(_ text: String) { log.append("\((ContinuousClock.now - began).components.attoseconds / 1_000_000_000_000_000 + (ContinuousClock.now - began).components.seconds * 1000)ms \(text)") }
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 300), styleMask: [.borderless], backing: .buffered, defer: true)
         let view = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: 300))
         var surface: RemoteLayerSurface? { helper.surfaces["a"] }
@@ -33,7 +37,7 @@ struct RemoteLayerAccessibilityHostTests {
             helper = RemoteLayerHelper(name: "test") { _, _ in RemoteLayerSurface(view: content) }
             var pair: [Int32] = [-1, -1]
             try #require(socketpair(AF_UNIX, SOCK_STREAM, 0, &pair) == 0)
-            host = RemoteLayerMainChannel(fd: pair[1], label: "host-test", onMessage: { [weak self] in self?.messages.append($0) }, onClose: { _ in })
+            host = RemoteLayerMainChannel(fd: pair[1], label: "host-test", onMessage: { [weak self] in self?.messages.append($0); self?.note("got \($0.type) \(String(describing: $0).prefix(160))") }, onClose: { [weak self] in self?.closed.append("\($0)") })
             helper.connect(fd: pair[0], exitWhenClosed: false)
             let rect = Message.Geometry(width: 300, height: 200, screenX: 0, screenY: 0, scale: 2)
             let look = Message.Appearance(dark: true, background: "#111111", foreground: "#eeeeee", accent: "#aa1177")
@@ -56,6 +60,11 @@ struct RemoteLayerAccessibilityHostTests {
         func until(sourceLocation: SourceLocation = #_sourceLocation, _ condition: @MainActor () -> Bool) async throws {
             let limit = ContinuousClock.now + .seconds(5)
             while !condition(), ContinuousClock.now < limit { try await Task.sleep(for: .milliseconds(10)) } // test: bounded wait for the socket
+            if !condition() {
+                let w = surface?.window
+                let state = "closed \(closed) surface \(surface != nil) host \(surface?.stage.host != nil) taking \(String(describing: surface?.takingKeyboard)) hostFocused \(String(describing: w?.hostFocused)) first \(String(describing: w?.firstResponder)) subviews \(w?.contentView?.subviews.map { String(describing: type(of: $0)) } ?? []) paused \(String(describing: surface?.drawingPaused)) peer \(String(describing: surface?.hostPID?())) me \(getpid()) asked \(focusAsked) elements \(elements.count)"
+                print("STRESS-DUMP line \(sourceLocation.line): \(state)\n" + log.joined(separator: "\n") + "\nSTRESS-END")
+            }
             try #require(condition(), sourceLocation: sourceLocation)
         }
 
@@ -203,7 +212,7 @@ struct RemoteLayerAccessibilityHostTests {
 
     /// The keys an assistive app types after focusing a field go to cmux: the pane must have its keyboard before the
     /// app hears that the field is focused, or they reach the terminal beside it (Codex Computer Use, 2026-12-21).
-    @Test func aFocusedFieldAsksForCmuxsKeyboardFirst() async throws {
+    @Test(arguments: 0..<60) func aFocusedFieldAsksForCmuxsKeyboardFirst(round: Int) async throws {
         let field = NSTextField(string: "")
         let pane = try Pane(field)
         defer { pane.close() }
@@ -214,7 +223,9 @@ struct RemoteLayerAccessibilityHostTests {
         try pane.offer()
         try await pane.until { !pane.elements.isEmpty }
         #expect(pane.focusAsked == 0)
+        pane.note("set 2")
         try set("AXFocused", setter, to: true, on: cell)
+        pane.note("set 2 returned")
         try await pane.until { pane.focusAsked == 1 }
         // The pane has the keyboard: there is nothing to ask for.
         pane.host?.send(.surface(id: "a", message: .focus(.init(focused: true))))

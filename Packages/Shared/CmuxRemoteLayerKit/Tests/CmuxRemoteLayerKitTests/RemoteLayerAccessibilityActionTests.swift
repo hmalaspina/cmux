@@ -196,8 +196,8 @@ struct RemoteLayerAccessibilityActionTests {
         }
     }
 
-    @Test("SwiftUI's controls keep their ids, list what they take and hear a set text")
-    func swiftUI() async throws {
+    @Test("SwiftUI's controls keep their ids, list what they take and hear a set text", arguments: 0..<25)
+    func swiftUI(round: Int) async throws {
         RemoteLayerApplication.adopt(.shared)
         guard let screen = NSScreen.screens.first else { return }
         RemoteLayerAccessibility.enableClientAccessibility(RemoteLayerApplication.shared)
