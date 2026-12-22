@@ -365,7 +365,7 @@ final class SidebarMetalList {
             // A hover a scroll moved takes its view as the list's views take it in the scroll's tick: lit at once, no
             // fade and no marquee (`drawRow`). The hovered row's own view draws it (`drawsHoverWithItsView`).
             let followed = list.hoverFollowsScroll
-            list.hoverFollowsScroll = followed || (key == list.hoveredKey && list.hoverSetByScroll)
+            list.hoverFollowsScroll = followed
             list.configure(view, row: row, animated: false)
             list.hoverFollowsScroll = followed
             if view.superview !== list { list.addSubview(view, positioned: .above, relativeTo: list.decorations) }

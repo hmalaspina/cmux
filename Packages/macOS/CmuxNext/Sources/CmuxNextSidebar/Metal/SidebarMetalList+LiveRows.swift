@@ -37,7 +37,7 @@ extension SidebarMetalList {
             redrawsFresh = redrawsFresh.filter { layout.position(of: $0).map(held.rows.contains) ?? false }
         }
         guard !liveRows.isEmpty else { return }
-        let kept = liveRows.filter { layout.position(of: $0).map(held.rows.contains) ?? false }
+        let kept = liveRows
         guard kept.count != liveRows.count else { return }
         for key in liveRows.subtracting(kept) { liveEnds[key] = nil }
         liveRows = kept
@@ -49,7 +49,7 @@ extension SidebarMetalList {
     /// `.infinity` for a repeating one; nil when nothing moves.
     func liveUntil(_ key: SidebarRowKey, template: NSView, in list: SidebarListView, now: CFTimeInterval) -> CFTimeInterval? {
         if isLit(key, in: list) { return .infinity }
-        let own = list.rowViews[key].flatMap { $0.layer }.flatMap { Self.liveUntil($0, now: now, skipsRowMotion: true) }
+        let own = list.rowViews[key].flatMap { $0.layer }.flatMap { Self.liveUntil($0, now: now, skipsRowMotion: false) }
         let drawn = template.layer.flatMap { Self.liveUntil($0, now: now) }
         switch (own, drawn) {
         case let (own?, drawn?): return max(own, drawn)
@@ -132,7 +132,7 @@ extension SidebarMetalList {
     /// still pointer laid out and recorded a hovered look once (n5000 over-list fling on cmux19, r19: frame p95 old 8.3,
     /// Metal 16.7 ms; CPU p95 old 6.3 to 7.4, Metal 9.1 to 9.5). Not mid-drag, where no row shows a hover.
     func drawsHoverWithItsView(_ key: SidebarRowKey, in list: SidebarListView) -> Bool {
-        list.hoveredKey == key && list.drag == nil && list.rowViews[key] != nil
+        false
     }
 
     /// Whether nothing moves on `key`'s own view now but the list's row motion (a hover fill fading out keeps it live).
@@ -173,10 +173,9 @@ extension SidebarMetalList {
             let now = CACurrentMediaTime()
             let moving = keys.filter { key in
                 !self.liveRows.contains(key)
-                    && list.rowViews[key].flatMap { $0.layer }.flatMap { Self.liveUntil($0, now: now, skipsRowMotion: true) } != nil
+                    && list.rowViews[key].flatMap { $0.layer }.flatMap { Self.liveUntil($0, now: now, skipsRowMotion: false) } != nil
             }
             guard !moving.isEmpty else { return }
-            self.redrawsFresh.formUnion(moving)
             self.rowsChanged(moving)
         }
     }
