@@ -97,6 +97,7 @@ extension RemoteLayerSurface {
     /// too. The app is answered only once the pane has it, or its first keys would go to the terminal beside the pane;
     /// 0.3 s at most (cmux refuses for a build in Preview or a pane not on screen).
     func takeHostKeyboard() {
+        stress.append("called: host \(stage.host != nil) focused \(window.hostFocused) taking \(takingKeyboard)\n" + Thread.callStackSymbols.prefix(40).joined(separator: "\n"))
         guard stage.host != nil, !window.hostFocused, !takingKeyboard else { return }
         takingKeyboard = true
         defer {

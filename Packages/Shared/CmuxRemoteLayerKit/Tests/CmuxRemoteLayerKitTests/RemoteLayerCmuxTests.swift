@@ -191,7 +191,7 @@ struct RemoteLayerCmuxTests {
 
     // MARK: run
 
-    @Test("run returns the command's output and gives it cmux's variables over the helper's own", arguments: 0..<60)
+    @Test("run returns the command's output and gives it cmux's variables over the helper's own", arguments: 0..<150)
     func runReturnsOutput(round: Int) async throws {
         let cli = try FakeCLI(#"echo "$CMUX_SOCKET_PATH|$CMUX_HELPER_ID|$OWN|$1 $2|$#""#)
         defer { cli.remove() }

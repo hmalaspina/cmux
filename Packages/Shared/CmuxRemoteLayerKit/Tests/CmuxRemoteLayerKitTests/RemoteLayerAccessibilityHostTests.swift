@@ -63,7 +63,7 @@ struct RemoteLayerAccessibilityHostTests {
             if !condition() {
                 let w = surface?.window
                 let state = "closed \(closed) surface \(surface != nil) host \(surface?.stage.host != nil) taking \(String(describing: surface?.takingKeyboard)) hostFocused \(String(describing: w?.hostFocused)) first \(String(describing: w?.firstResponder)) subviews \(w?.contentView?.subviews.map { String(describing: type(of: $0)) } ?? []) paused \(String(describing: surface?.drawingPaused)) peer \(String(describing: surface?.hostPID?())) me \(getpid()) asked \(focusAsked) elements \(elements.count)"
-                print("STRESS-DUMP line \(sourceLocation.line): \(state)\n" + log.joined(separator: "\n") + "\nSTRESS-END")
+                print("STRESS-DUMP line \(sourceLocation.line): \(state)\n" + log.filter { !$0.contains("RemoteLayerMessage.frame)") }.joined(separator: "\n") + "\nSTACKS\n" + (surface?.stress ?? []).joined(separator: "\n--\n") + "\nSTRESS-END")
             }
             try #require(condition(), sourceLocation: sourceLocation)
         }
@@ -212,7 +212,7 @@ struct RemoteLayerAccessibilityHostTests {
 
     /// The keys an assistive app types after focusing a field go to cmux: the pane must have its keyboard before the
     /// app hears that the field is focused, or they reach the terminal beside it (Codex Computer Use, 2026-12-21).
-    @Test(arguments: 0..<60) func aFocusedFieldAsksForCmuxsKeyboardFirst(round: Int) async throws {
+    @Test(arguments: 0..<220) func aFocusedFieldAsksForCmuxsKeyboardFirst(round: Int) async throws {
         let field = NSTextField(string: "")
         let pane = try Pane(field)
         defer { pane.close() }
@@ -223,10 +223,12 @@ struct RemoteLayerAccessibilityHostTests {
         try pane.offer()
         try await pane.until { !pane.elements.isEmpty }
         #expect(pane.focusAsked == 0)
+        pane.surface?.stress = []
         pane.note("set 2")
         try set("AXFocused", setter, to: true, on: cell)
         pane.note("set 2 returned")
         try await pane.until { pane.focusAsked == 1 }
+        if round < 3 || (pane.surface?.stress.count ?? 0) > 2 { print("STRESS-PASS round \(round) calls \(pane.surface?.stress.count ?? -1) asked \(pane.focusAsked)\n" + pane.log.filter { !$0.contains("RemoteLayerMessage.frame)") }.joined(separator: "\n") + "\nSTACKS\n" + (pane.surface?.stress ?? []).joined(separator: "\n--\n") + "\nSTRESS-END") }
         // The pane has the keyboard: there is nothing to ask for.
         pane.host?.send(.surface(id: "a", message: .focus(.init(focused: true))))
         try await pane.until { pane.surface?.window.hostFocused == true }
