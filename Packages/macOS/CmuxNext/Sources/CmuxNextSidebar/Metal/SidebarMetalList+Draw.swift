@@ -77,7 +77,7 @@ extension SidebarMetalList {
     /// against 465 for today's views; CPU p95 old 5.2 ms, Metal 11.7).
     func drawAhead() {
         // A title change's start is for the views this turn realizes (`realizeKept`), in this turn's flushes.
-        defer { if !titlesBefore.isEmpty { titlesBefore.removeAll() } }
+        defer { if !titles.before.isEmpty { titles.before.removeAll() } }
         stockSparesWhenIdle()
         guard view.surface.wantsFrame else { return }
         if let list { pruneShownTitles(list) }
